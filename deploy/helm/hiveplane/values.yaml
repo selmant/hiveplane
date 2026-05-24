@@ -1,0 +1,86 @@
+replicaCount: 1
+
+# development keeps local installs frictionless. production enables stricter
+# chart validation for controls that should not be optional in real clusters.
+profile: development
+
+# Namespaces whose Agents and AgentTasks the operator should reconcile.
+# Defaults to the release namespace when empty. Adding a tenant namespace
+# requires editing this list and running helm upgrade (the operator pod is
+# rolled via a watchNamespaces-checksum annotation).
+watchNamespaces: []
+
+# Manage tenant namespaces from the chart. When true, the chart renders each
+# watched namespace (except the release namespace) with the
+# hiveplane.dev/watched=true label that the validating webhook
+# namespaceSelector matches. When false (default), the admin labels
+# pre-existing namespaces manually.
+tenantNamespaces:
+  create: false
+
+# Webhook caBundle management. When selfManaged is true, the operator gets a
+# narrow ClusterRole (validatingwebhookconfigurations get,patch on a single
+# named object) and patches its own caBundle at startup. When false (default),
+# the caBundle must be supplied externally (cert-manager, manual).
+webhook:
+  caBundle:
+    selfManaged: false
+
+# Override to use a custom registry for all images.
+# e.g. "registry.example.com/hiveplane" or "ghcr.io/hiveplane"
+# Individual image.repository values take precedence if they include a registry.
+global:
+  registry: "ghcr.io/hiveplane"
+
+image:
+  repository: "hiveplane-operator"
+  tag: ""  # defaults to .Chart.AppVersion so the image stays in lockstep with the chart
+  pullPolicy: IfNotPresent
+
+proxy:
+  image:
+    repository: "hiveplane-proxy"
+    tag: ""  # defaults to .Chart.AppVersion
+
+ctrl:
+  image:
+    repository: "hiveplane-ctrl"
+    tag: ""  # defaults to .Chart.AppVersion
+  replicas: 1
+  defaultFailMode: open
+  sharedToken: ""
+  workloadIdentity:
+    enabled: true
+  checkpoint:
+    enabled: true
+    configMapName: hiveplane-ctrl-budget-checkpoint
+  networkPolicy:
+    enabled: true
+
+serviceAccount:
+  name: hiveplane-operator
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+controlPlane:
+  enabled: false
+  apiBaseUrl: ""
+  clusterId: ""
+  clusterSecret: ""
+  clusterName: ""
+  namespace: ""
+  heartbeatIntervalSeconds: 30
+  syncIntervalSeconds:
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Logging is controlled by RUST_LOG in the deployment template.
+logLevel: info

@@ -1,0 +1,13 @@
+{{- if .Values.ctrl.checkpoint.enabled }}
+{{- $existing := lookup "v1" "ConfigMap" .Release.Namespace .Values.ctrl.checkpoint.configMapName }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.ctrl.checkpoint.configMapName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hiveplane-ctrl
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  budget-checkpoint.json: {{ get (default dict $existing.data) "budget-checkpoint.json" | default "{\"entries\":[]}" | quote }}
+{{- end }}

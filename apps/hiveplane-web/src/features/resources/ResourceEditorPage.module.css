@@ -1,0 +1,97 @@
+.editor-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.editor-hero {
+  min-height: auto;
+}
+
+.editor-hero h2 {
+  margin: 0.15rem 0 0.6rem;
+  font-size: clamp(1.3rem, 2.5vw, 1.9rem);
+  line-height: 1.05;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.editor-aside {
+  display: grid;
+  gap: 1rem;
+}
+
+.context-card {
+  min-height: auto;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.context-card h3 {
+  margin: 0;
+}
+
+.context-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.context-grid div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-2);
+}
+
+.context-grid span {
+  color: var(--fg-tertiary);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-eyebrow);
+}
+
+.context-grid strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+@media (max-width: 1080px) {
+  .editor-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-nav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .context-grid {
+    grid-template-columns: 1fr;
+  }
+}

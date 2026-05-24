@@ -1,0 +1,16 @@
+.loading-shell {
+  min-height: 100vh;
+  padding: 2.4rem 1.25rem 3rem;
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  width: min(1160px, 100%);
+  margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .loading-shell {
+    padding-inline: 0.9rem;
+    padding-top: 1.35rem;
+  }
+}

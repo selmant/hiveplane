@@ -1,0 +1,41 @@
+.return-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.return-card {
+  width: min(38rem, 100%);
+  padding: 2rem;
+  border-radius: 1.5rem;
+  border: 1px solid var(--border-default);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  box-shadow: var(--shadow-lg);
+}
+
+.return-card-success {
+  border-color: var(--success);
+}
+
+.return-card-warning {
+  border-color: var(--warning);
+}
+
+.return-card-danger {
+  border-color: var(--danger);
+}
+
+.return-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .return-card {
+    padding: 1.2rem;
+    border-radius: 1.15rem;
+  }
+}

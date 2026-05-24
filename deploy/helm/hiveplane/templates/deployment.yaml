@@ -1,0 +1,134 @@
+{{- $watched := .Values.watchNamespaces }}
+{{- if eq (len $watched) 0 }}
+{{-   $watched = list .Release.Namespace }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hiveplane-operator
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hiveplane-operator
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hiveplane-operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hiveplane-operator
+      annotations:
+        hiveplane.dev/watch-namespaces-checksum: {{ join "," $watched | sha256sum }}
+    spec:
+      # The chart always renders the matching ServiceAccount.
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+      containers:
+        - name: operator
+          image: "{{ .Values.global.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            # RUST_LOG is the only chart-managed logging knob today.
+            - name: RUST_LOG
+              value: "{{ .Values.logLevel }},kube=warn"
+            - name: HIVEPLANE_OPERATOR_NAMESPACE
+              value: {{ .Release.Namespace | quote }}
+            - name: HIVEPLANE_OPERATOR_IMAGE
+              value: "{{ .Values.global.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+            - name: WATCH_NAMESPACES
+              value: {{ join "," $watched | quote }}
+            - name: HIVEPLANE_WEBHOOK_CABUNDLE_SELF_MANAGED
+              value: {{ .Values.webhook.caBundle.selfManaged | quote }}
+            - name: HIVEPLANE_CTRL_ADDRESS
+              value: "http://hiveplane-ctrl.{{ .Release.Namespace }}.svc.cluster.local:8080"
+            {{- if .Values.ctrl.sharedToken }}
+            - name: HIVEPLANE_CTRL_SHARED_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-ctrl-shared-token
+                  key: shared-token
+            {{- end }}
+            - name: HIVEPLANE_PROXY_IMAGE
+              value: "{{ .Values.global.registry }}/{{ .Values.proxy.image.repository }}:{{ .Values.proxy.image.tag | default .Chart.AppVersion }}"
+            {{- if .Values.controlPlane.enabled }}
+            - name: HIVEPLANE_CONTROL_PLANE_API_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-operator-control-plane
+                  key: api-base-url
+            - name: HIVEPLANE_CONTROL_PLANE_HEARTBEAT_INTERVAL_SECONDS
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-operator-control-plane
+                  key: heartbeat-interval-seconds
+            - name: HIVEPLANE_CONTROL_PLANE_SYNC_INTERVAL_SECONDS
+              value: {{ default .Values.controlPlane.heartbeatIntervalSeconds .Values.controlPlane.syncIntervalSeconds | quote }}
+            - name: HIVEPLANE_CLUSTER_ID
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-operator-control-plane
+                  key: cluster-id
+            - name: HIVEPLANE_CLUSTER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-operator-control-plane
+                  key: cluster-secret
+            - name: HIVEPLANE_CLUSTER_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-operator-control-plane
+                  key: cluster-name
+            - name: HIVEPLANE_CLUSTER_NAMESPACE
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-operator-control-plane
+                  key: cluster-namespace
+            - name: HIVEPLANE_CLUSTER_HELM_RELEASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-operator-control-plane
+                  key: cluster-helm-release-name
+            {{- end }}
+          ports:
+            - name: health
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

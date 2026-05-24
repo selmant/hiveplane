@@ -1,0 +1,47 @@
+---
+# Example: Agent and AgentTask documents for a simple research workload.
+apiVersion: hiveplane.dev/v1alpha1
+kind: Agent
+metadata:
+  name: research-agent
+  namespace: default
+spec:
+  template:
+    image: myorg/research-agent:v1.0
+    runtime: python
+    model:
+      provider: openai
+      name: gpt-4o
+      secretRef: openai-credentials
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+    securityContext:
+      sandboxLevel: basic
+      allowedEndpoints:
+        - "api.openai.com"
+  scaling:
+    minReplicas: 1
+    maxReplicas: 10
+    metrics:
+      - type: QueueDepth
+        target: "5"
+---
+apiVersion: hiveplane.dev/v1alpha1
+kind: AgentTask
+metadata:
+  name: research-task-001
+  namespace: default
+spec:
+  agentRef: research-agent
+  input:
+    prompt: "Research the latest trends in AI agent orchestration platforms"
+  timeout: "10m"
+  retries: 2
+  output:
+    type: configmap
+    target: research-results

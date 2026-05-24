@@ -1,0 +1,38 @@
+---
+# Example: Agent with proxy-side safety controls enabled.
+#
+# redactionMode / injectionMode:
+#   off     — disabled entirely
+#   monitor — detect and audit, never block (default)
+#   enforce — detect and block; request rejected with 400
+#
+# allowedPaths: upstream path prefix allow-list.
+#   Empty = allow all paths. When set, requests to paths not matching
+#   any prefix are rejected with 403 regardless of mode.
+apiVersion: hiveplane.dev/v1alpha1
+kind: Agent
+metadata:
+  name: secure-agent
+  namespace: default
+spec:
+  template:
+    image: myorg/secure-agent:v1.0
+    runtime: python
+    model:
+      provider: openai
+      name: gpt-4o
+      secretRef: openai-credentials
+    securityContext:
+      sandboxLevel: strict
+      allowedEndpoints:
+        - "api.openai.com"
+  safety:
+    redactionMode: enforce
+    injectionMode: enforce
+    allowedPaths:
+      - "/v1/chat/completions"
+      - "/v1/embeddings"
+  budget:
+    maxTokensPerHour: 50000
+    maxCostPerDay: 10.0
+    action: pause

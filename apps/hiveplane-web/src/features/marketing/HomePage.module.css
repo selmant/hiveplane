@@ -1,0 +1,401 @@
+.home-shell {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 1.5rem 0 4rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+.brand-lockup {
+  display: grid;
+  gap: 0.1rem;
+  color: var(--fg-primary);
+  text-decoration: none;
+}
+
+.brand {
+  display: block;
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+}
+
+.brand-note {
+  color: var(--fg-tertiary);
+  font-size: 0.82rem;
+}
+
+.page-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  color: var(--fg-secondary);
+  text-decoration: none;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+.hero-copy,
+.pricing-card,
+.register-form {
+  border: 1px solid var(--border-default);
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px);
+}
+
+.hero-copy {
+  padding: 2.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-copy::after {
+  content: "";
+  position: absolute;
+  inset: auto -4rem -4rem auto;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(201, 243, 29, 0.28),
+    transparent 68%
+  );
+  pointer-events: none;
+}
+
+.eyebrow,
+.section-kicker,
+.plan-name {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  color: var(--fg-tertiary);
+}
+
+.hero-copy h1,
+.section-heading h2 {
+  margin: 0.4rem 0 0;
+  font-family:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: clamp(2.7rem, 5vw, 5.2rem);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  max-width: 11ch;
+}
+
+.hero-body {
+  max-width: 42rem;
+  margin: 1rem 0 0;
+  color: var(--fg-secondary);
+  font-size: 1rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-top: 1.75rem;
+}
+
+.ghost-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  color: var(--fg-primary);
+  text-decoration: none;
+}
+
+.trust-list,
+.pricing-card ul {
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.trust-list li,
+.pricing-card li {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--fg-secondary);
+}
+
+.selected-plan span {
+  display: block;
+  color: var(--fg-tertiary);
+  margin-bottom: 0.4rem;
+}
+
+.selected-plan strong {
+  font-size: 1.03rem;
+}
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.section-heading h2 {
+  font-size: clamp(1.8rem, 3vw, 2.9rem);
+  max-width: 14ch;
+}
+
+.section-heading p,
+.pricing-card p {
+  color: var(--fg-secondary);
+}
+
+.pricing-section,
+.register-shell,
+.docs-shell {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.section-heading {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+}
+
+.pricing-card {
+  padding: 1.5rem;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.pricing-card h3 {
+  margin: 0.4rem 0 0;
+  font-size: 1.6rem;
+}
+
+.pricing-card-active {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-lg);
+}
+
+.pricing-card-featured {
+  background:
+    linear-gradient(180deg, rgba(201, 243, 29, 0.08), transparent 36%),
+    color-mix(in srgb, var(--bg-surface) 92%, transparent);
+}
+
+.register-shell {
+  width: min(34rem, 100%);
+  margin: 0 auto;
+  padding-top: 2rem;
+}
+
+.register-header {
+  display: grid;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.register-header h1 {
+  margin: 0;
+  font-family:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: clamp(2.3rem, 6vw, 3.6rem);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.register-subtitle {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.register-form {
+  padding: 1.75rem;
+  display: grid;
+  gap: 1.1rem;
+}
+
+.selected-plan {
+  padding: 1rem 1.1rem;
+  border-radius: 1rem;
+  background: var(--accent-bg-soft);
+  border: 1px solid var(--border-default);
+}
+
+.register-link {
+  justify-self: center;
+  color: var(--fg-secondary);
+  text-decoration: none;
+}
+
+.docs-shell {
+  width: min(56rem, 100%);
+  margin: 0 auto;
+}
+
+.docs-hero,
+.docs-placeholder-card {
+  border: 1px solid var(--border-default);
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px);
+}
+
+.docs-hero {
+  padding: 2rem;
+}
+
+.docs-hero h1 {
+  margin: 0.4rem 0 0;
+  font-family:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: clamp(2.2rem, 5vw, 3.8rem);
+  line-height: 0.94;
+  letter-spacing: -0.04em;
+}
+
+.docs-body {
+  max-width: 42rem;
+  margin: 1rem 0 0;
+  color: var(--fg-secondary);
+}
+
+.docs-placeholder-card {
+  padding: 1.6rem;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.docs-placeholder-card h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.docs-placeholder-card p {
+  color: var(--fg-secondary);
+}
+
+.docs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.footer-brand {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 24rem;
+}
+
+.footer-brand p {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.footer-links a {
+  color: var(--fg-secondary);
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .hero,
+  .pricing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero-copy h1 {
+    max-width: 100%;
+  }
+
+  .footer {
+    flex-direction: column;
+  }
+
+  .footer-links {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-shell {
+    width: min(100% - 1rem, 1240px);
+    padding-top: 1rem;
+  }
+
+  .topbar {
+    padding: 0.9rem;
+  }
+
+  .hero-copy,
+  .pricing-card,
+  .register-form,
+  .docs-hero,
+  .docs-placeholder-card {
+    border-radius: 1.15rem;
+    padding: 1.1rem;
+  }
+}

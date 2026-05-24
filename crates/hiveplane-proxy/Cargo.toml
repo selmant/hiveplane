@@ -1,0 +1,45 @@
+[package]
+name = "hiveplane-proxy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "hiveplane_proxy"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hiveplane-proxy"
+path = "src/main.rs"
+
+[dependencies]
+axum = { workspace = true }
+reqwest = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+futures = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+prometheus-client = { workspace = true }
+kube = { workspace = true }
+k8s-openapi = { workspace = true }
+hiveplane-core = { path = "../hiveplane-core" }
+hiveplane-grpc = { path = "../hiveplane-grpc" }
+tonic = { workspace = true }
+regex = "1"
+tokio-stream = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+tower = "0.5"
+http = "1"
+wiremock = "0.6"
+reqwest = { workspace = true }
+futures = { workspace = true }
+tempfile = "3"
+
+[lints]
+workspace = true

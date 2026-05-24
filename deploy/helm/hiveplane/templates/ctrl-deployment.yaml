@@ -1,0 +1,85 @@
+{{- if gt (int .Values.ctrl.replicas) 1 }}
+{{- fail "ctrl.replicas must remain 1 until active-stream ownership is shared across replicas" }}
+{{- end }}
+{{- if and (eq .Values.profile "production") (not .Values.ctrl.sharedToken) }}
+{{- fail "ctrl.sharedToken must be set when profile=production" }}
+{{- end }}
+{{- if and (eq .Values.profile "production") (not .Values.ctrl.workloadIdentity.enabled) }}
+{{- fail "ctrl.workloadIdentity.enabled must remain true when profile=production" }}
+{{- end }}
+{{- if and (eq .Values.profile "production") (not .Values.ctrl.checkpoint.enabled) }}
+{{- fail "ctrl.checkpoint.enabled must remain true when profile=production" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hiveplane-ctrl
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hiveplane-ctrl
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  replicas: {{ .Values.ctrl.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hiveplane-ctrl
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hiveplane-ctrl
+    spec:
+      serviceAccountName: hiveplane-ctrl
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+      containers:
+        - name: ctrl
+          image: "{{ .Values.global.registry }}/{{ .Values.ctrl.image.repository }}:{{ .Values.ctrl.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: RUST_LOG
+              value: "{{ .Values.logLevel }},tonic=warn"
+            - name: HIVEPLANE_CTRL_GRPC_ADDR
+              value: "0.0.0.0:9090"
+            - name: HIVEPLANE_CTRL_HTTP_ADDR
+              value: "0.0.0.0:8080"
+            - name: HIVEPLANE_CTRL_DEFAULT_FAIL_MODE
+              value: {{ .Values.ctrl.defaultFailMode | quote }}
+            - name: HIVEPLANE_CTRL_REQUIRE_WORKLOAD_IDENTITY
+              value: {{ .Values.ctrl.workloadIdentity.enabled | quote }}
+            {{- if .Values.ctrl.checkpoint.enabled }}
+            - name: HIVEPLANE_CTRL_CHECKPOINT_NAMESPACE
+              value: {{ .Release.Namespace | quote }}
+            - name: HIVEPLANE_CTRL_CHECKPOINT_CONFIGMAP
+              value: {{ .Values.ctrl.checkpoint.configMapName | quote }}
+            {{- end }}
+            {{- if .Values.ctrl.sharedToken }}
+            - name: HIVEPLANE_CTRL_SHARED_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hiveplane-ctrl-shared-token
+                  key: shared-token
+            {{- end }}
+          ports:
+            - name: grpc
+              containerPort: 9090
+              protocol: TCP
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: 9090
+            initialDelaySeconds: 5
+            periodSeconds: 5

@@ -1,0 +1,224 @@
+use serde::{Deserialize, Serialize};
+
+pub struct CtrlClient {
+    pub base_url: String,
+    http: reqwest::Client,
+    shared_token: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AgentConfigPayload {
+    pub budget: Option<BudgetPayload>,
+    pub allowed_models: Option<Vec<String>>,
+    pub safety_mode: Option<String>,
+    pub fail_mode: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BudgetPayload {
+    pub max_tokens_per_hour: Option<u64>,
+    pub max_cost_per_day: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentUsage {
+    pub tokens_this_hour: u64,
+    pub cost_microdollars_today: u64,
+}
+
+impl CtrlClient {
+    pub fn new(base_url: String) -> Self {
+        Self::with_shared_token(base_url, None)
+    }
+
+    pub fn with_shared_token(base_url: String, shared_token: Option<String>) -> Self {
+        Self {
+            base_url,
+            http: reqwest::Client::new(),
+            shared_token: shared_token.filter(|token| !token.is_empty()),
+        }
+    }
+
+    pub fn shared_token(&self) -> Option<&str> {
+        self.shared_token.as_deref()
+    }
+
+    pub async fn push_agent_config(
+        &self,
+        agent_id: &str,
+        payload: AgentConfigPayload,
+    ) -> anyhow::Result<()> {
+        let resp = self
+            .build_agent_config_request(agent_id, payload)?
+            .send()
+            .await?;
+        if resp.status().is_success() {
+            tracing::debug!(agent_id, "ctrl_client: config pushed");
+            Ok(())
+        } else {
+            anyhow::bail!(
+                "ctrl_client: push failed for {}: status {}",
+                agent_id,
+                resp.status()
+            )
+        }
+    }
+
+    pub async fn get_agent_usage(&self, agent_id: &str) -> anyhow::Result<AgentUsage> {
+        let resp = self.build_agent_usage_request(agent_id)?.send().await?;
+        if resp.status().is_success() {
+            Ok(resp.json().await?)
+        } else {
+            anyhow::bail!(
+                "ctrl_client: usage read failed for {}: status {}",
+                agent_id,
+                resp.status()
+            )
+        }
+    }
+
+    fn build_agent_config_request(
+        &self,
+        agent_id: &str,
+        payload: AgentConfigPayload,
+    ) -> reqwest::Result<reqwest::RequestBuilder> {
+        let url = format!("{}/internal/agents/{}/config", self.base_url, agent_id);
+        let mut request = self.http.post(&url).json(&payload);
+        if let Some(token) = self.shared_token() {
+            request = request.bearer_auth(token);
+        }
+        Ok(request)
+    }
+
+    fn build_agent_usage_request(
+        &self,
+        agent_id: &str,
+    ) -> reqwest::Result<reqwest::RequestBuilder> {
+        let url = format!("{}/internal/agents/{}/usage", self.base_url, agent_id);
+        let mut request = self.http.get(&url);
+        if let Some(token) = self.shared_token() {
+            request = request.bearer_auth(token);
+        }
+        Ok(request)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::header::AUTHORIZATION;
+
+    #[test]
+    fn payload_serializes_budget_correctly() {
+        let payload = AgentConfigPayload {
+            budget: Some(BudgetPayload {
+                max_tokens_per_hour: Some(100_000),
+                max_cost_per_day: Some(5.0),
+            }),
+            allowed_models: Some(vec!["gpt-4o".into()]),
+            safety_mode: Some("monitor".into()),
+            fail_mode: Some("open".into()),
+        };
+        let json = serde_json::to_string(&payload).unwrap();
+        assert!(json.contains("max_tokens_per_hour"));
+        assert!(json.contains("100000"));
+    }
+
+    #[test]
+    fn payload_with_no_budget_serializes() {
+        let payload = AgentConfigPayload {
+            budget: None,
+            allowed_models: None,
+            safety_mode: None,
+            fail_mode: Some("open".into()),
+        };
+        let json = serde_json::to_string(&payload).unwrap();
+        assert!(json.contains("fail_mode"));
+        assert!(json.contains("open"));
+    }
+
+    #[test]
+    fn build_agent_config_request_adds_bearer_auth_when_token_is_present() {
+        let client = CtrlClient::with_shared_token(
+            "http://hiveplane-ctrl:8080".to_string(),
+            Some("shared-token".to_string()),
+        );
+
+        let request = client
+            .build_agent_config_request("agent-a", empty_payload())
+            .expect("request builder should build")
+            .build()
+            .expect("request should build");
+
+        assert_eq!(
+            request
+                .headers()
+                .get(AUTHORIZATION)
+                .and_then(|h| h.to_str().ok()),
+            Some("Bearer shared-token")
+        );
+    }
+
+    #[test]
+    fn build_agent_config_request_omits_bearer_auth_when_token_is_absent() {
+        let client = CtrlClient::new("http://hiveplane-ctrl:8080".to_string());
+
+        let request = client
+            .build_agent_config_request("agent-a", empty_payload())
+            .expect("request builder should build")
+            .build()
+            .expect("request should build");
+
+        assert!(!request.headers().contains_key(AUTHORIZATION));
+    }
+
+    #[test]
+    fn build_agent_usage_request_adds_bearer_auth_when_token_is_present() {
+        let client = CtrlClient::with_shared_token(
+            "http://hiveplane-ctrl:8080".to_string(),
+            Some("shared-token".to_string()),
+        );
+
+        let request = client
+            .build_agent_usage_request("agent-a")
+            .expect("request builder should build")
+            .build()
+            .expect("request should build");
+
+        assert_eq!(request.method(), reqwest::Method::GET);
+        assert_eq!(
+            request.url().as_str(),
+            "http://hiveplane-ctrl:8080/internal/agents/agent-a/usage"
+        );
+        assert_eq!(
+            request
+                .headers()
+                .get(AUTHORIZATION)
+                .and_then(|h| h.to_str().ok()),
+            Some("Bearer shared-token")
+        );
+    }
+
+    #[test]
+    fn build_agent_usage_request_omits_bearer_auth_when_token_is_absent() {
+        let client = CtrlClient::new("http://hiveplane-ctrl:8080".to_string());
+
+        let request = client
+            .build_agent_usage_request("agent-a")
+            .expect("request builder should build")
+            .build()
+            .expect("request should build");
+
+        assert!(!request.headers().contains_key(AUTHORIZATION));
+    }
+
+    fn empty_payload() -> AgentConfigPayload {
+        AgentConfigPayload {
+            budget: None,
+            allowed_models: None,
+            safety_mode: None,
+            fail_mode: None,
+        }
+    }
+}

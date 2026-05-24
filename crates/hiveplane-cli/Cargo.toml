@@ -1,0 +1,32 @@
+[package]
+name = "hiveplane-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "hiveplane_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hivectl"
+path = "src/main.rs"
+
+[dependencies]
+hiveplane-core = { path = "../hiveplane-core" }
+hiveplane-history = { path = "../hiveplane-history" }
+kube = { workspace = true }
+k8s-openapi = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+jiff = "0.2"
+
+[lints]
+workspace = true

@@ -1,0 +1,47 @@
+[package]
+name = "hiveplane-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "hiveplane_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hiveplane-api"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true }
+base64 = "0.22"
+flate2 = "1"
+hmac = "0.12"
+hiveplane-core = { path = "../hiveplane-core" }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+sha2 = "0.10"
+tar = "0.4"
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+thiserror = { workspace = true }
+sqlx = { workspace = true }
+tower-sessions = { workspace = true, features = ["signed"] }
+tower-sessions-sqlx-store = { workspace = true }
+argon2 = { workspace = true }
+urlencoding = "2.1"
+uuid = { workspace = true }
+time = { workspace = true }
+
+[dev-dependencies]
+http = "1"
+tower = "0.5"
+testcontainers = "0.27"
+testcontainers-modules = { version = "0.15", features = ["postgres"] }
+
+[lints]
+workspace = true

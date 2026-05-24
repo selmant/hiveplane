@@ -1,0 +1,53 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: hiveplane-operator
+  labels:
+    app.kubernetes.io/name: hiveplane-operator
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+  annotations:
+    # caBundle is left empty here; the operator self-patches it at startup
+    # with the base64-encoded self-signed cert it generates.
+webhooks:
+  - name: agents.hiveplane.dev
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    failurePolicy: Ignore
+    matchPolicy: Equivalent
+    rules:
+      - apiGroups: ["hiveplane.dev"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["agents"]
+        scope: Namespaced
+    namespaceSelector:
+      matchLabels:
+        hiveplane.dev/watched: "true"
+    clientConfig:
+      service:
+        name: hiveplane-operator
+        namespace: {{ .Release.Namespace }}
+        path: /validate
+        port: 443
+      caBundle: ""
+  - name: agenttasks.hiveplane.dev
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    failurePolicy: Ignore
+    matchPolicy: Equivalent
+    rules:
+      - apiGroups: ["hiveplane.dev"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["agenttasks"]
+        scope: Namespaced
+    namespaceSelector:
+      matchLabels:
+        hiveplane.dev/watched: "true"
+    clientConfig:
+      service:
+        name: hiveplane-operator
+        namespace: {{ .Release.Namespace }}
+        path: /validate
+        port: 443
+      caBundle: ""

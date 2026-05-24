@@ -1,0 +1,135 @@
+.audit-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.audit-hero,
+.audit-filter-card,
+.audit-event-card {
+  min-height: auto;
+}
+
+.audit-hero {
+  gap: 0.7rem;
+}
+
+.audit-filter-card {
+  gap: 1rem;
+}
+
+.audit-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.audit-event-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.audit-event-card {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.audit-event-toggle {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(22rem, auto);
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.95rem 1.05rem;
+  text-align: left;
+}
+
+.audit-event-toggle:hover {
+  background: var(--bg-surface-3);
+}
+
+.audit-event-toggle:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+
+.audit-event-primary {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.audit-event-primary strong {
+  overflow: hidden;
+  color: var(--fg-primary);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audit-event-meta {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) auto minmax(6rem, auto);
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  color: var(--fg-tertiary);
+  font-size: 0.9rem;
+}
+
+.audit-event-meta > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audit-event-meta time {
+  justify-self: end;
+  color: var(--fg-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.audit-payload {
+  margin: 0;
+  border-top: 1px solid var(--border-subtle);
+  background:
+    linear-gradient(var(--border-subtle) 1px, transparent 1px),
+    var(--bg-surface-2);
+  background-size: 100% 1.8rem;
+  color: var(--fg-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  max-height: 28rem;
+  overflow: auto;
+  padding: 1rem 1.05rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.audit-load-more-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.95rem;
+}
+
+@media (max-width: 960px) {
+  .audit-filter-grid,
+  .audit-event-toggle,
+  .audit-event-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-event-meta {
+    justify-items: start;
+  }
+
+  .audit-event-meta time {
+    justify-self: start;
+  }
+}

@@ -1,0 +1,99 @@
+.resource-page {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Kind tabs ---------------------------------------------------------------- */
+
+.kind-tabs {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.kind-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-secondary);
+  cursor: pointer;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 0.55rem 0.85rem;
+  transition:
+    background 90ms ease,
+    border-color 90ms ease,
+    color 90ms ease;
+}
+
+.kind-tab:hover:not(.kind-tab-active) {
+  background: var(--bg-surface-2);
+  color: var(--fg-primary);
+}
+
+.kind-tab:focus-visible {
+  outline: 2px solid var(--accent-glow);
+  outline-offset: 2px;
+}
+
+.kind-tab-active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+.kind-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 999px;
+  background: var(--bg-surface-3);
+  color: var(--fg-secondary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0 0.3rem;
+}
+
+.kind-tab-active .kind-tab-count {
+  background: var(--accent-bg-soft);
+  color: var(--accent);
+}
+
+/* Toolbar ------------------------------------------------------------------ */
+
+.resource-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.resource-feedback {
+  margin: 0;
+  color: var(--fg-tertiary);
+  font-size: 0.9rem;
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .resource-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolbar-spacer {
+    display: none;
+  }
+
+  .kind-tabs {
+    flex-direction: column;
+  }
+}

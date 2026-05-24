@@ -1,0 +1,15 @@
+{{- if .Values.ctrl.checkpoint.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hiveplane-ctrl-checkpoint
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hiveplane-ctrl
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ .Values.ctrl.checkpoint.configMapName | quote }}]
+    verbs: ["get", "patch"]
+{{- end }}

@@ -1,0 +1,50 @@
+---
+# Example: Agent and AgentTask with human-in-the-loop approval gate.
+#
+# When approval.required = true the task starts in AwaitingApproval phase
+# and waits until an authorized subject approves it via:
+#   hivectl approve <task-name>                  (CLI)
+#   POST /v1/agent-tasks/<ns>/<name>/approve     (SaaS frontend API)
+#
+# approvers: optional allowlist of email/username strings. When empty,
+# any subject may approve. When set, only listed subjects are accepted.
+#
+# timeout: duration string (e.g. "1h", "24h"). If approval is not received
+# within the timeout the task transitions to Failed.
+apiVersion: hiveplane.dev/v1alpha1
+kind: Agent
+metadata:
+  name: deployment-agent
+  namespace: default
+spec:
+  template:
+    image: myorg/deployment-agent:v1.0
+    runtime: python
+    model:
+      provider: anthropic
+      name: claude-sonnet-4-6
+      secretRef: anthropic-credentials
+    securityContext:
+      sandboxLevel: strict
+      allowedEndpoints:
+        - "api.anthropic.com"
+  safety:
+    redactionMode: monitor
+    injectionMode: enforce
+---
+apiVersion: hiveplane.dev/v1alpha1
+kind: AgentTask
+metadata:
+  name: prod-deployment-001
+  namespace: default
+spec:
+  agentRef: deployment-agent
+  input:
+    prompt: "Deploy version v2.3.1 of the payment service to production"
+  approval:
+    required: true
+    approvers:
+      - "approver-one@example.test"
+      - "approver-two@example.test"
+    timeout: "4h"
+  timeout: "30m"

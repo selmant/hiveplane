@@ -1,0 +1,18 @@
+{{- if .Values.tenantNamespaces.create }}
+{{- $watched := .Values.watchNamespaces }}
+{{- if eq (len $watched) 0 }}
+{{-   $watched = list .Release.Namespace }}
+{{- end }}
+{{- range $ns := $watched }}
+{{- if ne $ns $.Release.Namespace }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    hiveplane.dev/watched: "true"
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,60 @@
+syntax = "proto3";
+package agent_stream.v1;
+
+service AgentStreamService {
+  rpc Stream(stream SidecarMessage) returns (stream CtrlMessage);
+}
+
+message SidecarMessage {
+  oneof payload {
+    Handshake     handshake = 1;
+    MeteringEvent metering  = 2;
+    UsageSnapshot snapshot  = 3;
+  }
+}
+
+message Handshake {
+  string agent_id  = 1;
+  string namespace = 2;
+  string task_id   = 3;
+}
+
+message MeteringEvent {
+  string model         = 1;
+  int64  prompt_tokens = 2;
+  int64  output_tokens = 3;
+  int64  cost_microdollars = 4;
+  int64  timestamp_ms  = 5;
+}
+
+message UsageSnapshot {
+  int64  total_tokens_this_hour = 1;
+  int64  total_cost_microdollars_today = 2;
+  int64  snapshot_timestamp_ms  = 3;
+}
+
+message CtrlMessage {
+  oneof payload {
+    EnforcementState state = 1;
+    Ack              ack   = 2;
+  }
+}
+
+message EnforcementState {
+  bool            allow_traffic           = 1;
+  int64           budget_remaining_tokens = 2;
+  int64           budget_remaining_cost_microdollars = 3;
+  repeated string allowed_models          = 4;
+  string          fail_mode               = 5;
+  SafetyConfig    safety                  = 6;
+}
+
+message SafetyConfig {
+  string          redaction_mode  = 1;
+  string          injection_mode  = 2;
+  repeated string allowed_paths   = 3;
+}
+
+message Ack {
+  int64 event_timestamp_ms = 1;
+}

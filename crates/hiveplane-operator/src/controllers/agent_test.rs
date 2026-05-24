@@ -1,0 +1,485 @@
+use super::*;
+use hiveplane_core::types::agent::*;
+
+fn make_agent(name: &str) -> Agent {
+    let mut agent = Agent::new(
+        name,
+        AgentSpec {
+            template: AgentTemplateSpec {
+                image: "ghcr.io/hiveplane/echo-agent:test".to_string(),
+                runtime: AgentRuntime::Python,
+                model: None,
+                resources: None,
+                security_context: None,
+            },
+            scaling: None,
+            scheduling: None,
+            budget: None,
+            history_config: None,
+            safety: None,
+        },
+    );
+    agent.metadata.uid = Some("test-uid-123".to_string());
+    agent
+}
+
+fn pod_spec(dep: &Deployment) -> &PodSpec {
+    dep.spec.as_ref().unwrap().template.spec.as_ref().unwrap()
+}
+
+#[test]
+fn deployment_name_formats_stably() {
+    assert_eq!(deployment_name("research-agent"), "agent-research-agent");
+    assert_eq!(deployment_name("x"), "agent-x");
+}
+
+#[test]
+fn agent_reconcile_interval_bounds_dns_staleness() {
+    // NetworkPolicy DNS resolution in sandbox/network.rs relies on each
+    // agent reconcile re-resolving hostname `allowedEndpoints`. If this
+    // interval grows, the DNS staleness window grows with it — keep it
+    // at or below 60s or revisit the sandbox DNS refresh strategy.
+    assert!(
+        AGENT_RECONCILE_INTERVAL <= std::time::Duration::from_secs(60),
+        "AGENT_RECONCILE_INTERVAL ({:?}) exceeds the 60s DNS staleness budget \
+         documented in sandbox/network.rs",
+        AGENT_RECONCILE_INTERVAL,
+    );
+}
+
+#[test]
+fn build_deployment_uses_agent_template() {
+    let mut agent = make_agent("research-agent");
+    agent.spec.template.model = Some(ModelConfig {
+        profile_ref: None,
+        provider: Provider::OpenAI,
+        name: "gpt-4o-mini".to_string(),
+        secret_ref: None,
+    });
+
+    let dep = build_deployment(&agent, "default", 3, "http://hiveplane-operator:9091", None)
+        .expect("deployment should build");
+    let spec = dep.spec.as_ref().unwrap();
+    let pod_spec = spec.template.spec.as_ref().unwrap();
+    let agent_container = &pod_spec.containers[0];
+    let proxy_container = &pod_spec.containers[1];
+    let env = agent_container.env.as_ref().unwrap();
+
+    assert_eq!(dep.metadata.name.as_deref(), Some("agent-research-agent"));
+    assert_eq!(spec.replicas, Some(3));
+    assert_eq!(
+        agent_container.image.as_deref(),
+        Some("ghcr.io/hiveplane/echo-agent:test")
+    );
+    assert_eq!(proxy_container.image.as_deref(), Some(DEFAULT_PROXY_IMAGE));
+    assert!(env.iter().any(|var| {
+        var.name == "HIVEPLANE_AGENT_NAME" && var.value.as_deref() == Some("research-agent")
+    }));
+    assert!(env.iter().any(|var| {
+        var.name == "HIVEPLANE_MODEL_NAME" && var.value.as_deref() == Some("gpt-4o-mini")
+    }));
+}
+
+#[test]
+fn build_deployment_injects_ctrl_address_into_proxy() {
+    let agent = make_agent("ctrl-address-agent");
+
+    let dep = build_deployment(&agent, "default", 1, "http://hiveplane-ctrl:8080", None)
+        .expect("deployment should build");
+    let proxy = &pod_spec(&dep).containers[1];
+    let env = proxy.env.as_ref().expect("proxy env must be present");
+
+    assert!(env.iter().any(|var| {
+        var.name == "HIVEPLANE_CTRL_ADDRESS"
+            && var.value.as_deref() == Some("http://hiveplane-ctrl:8080")
+    }));
+    assert!(
+        env.iter().any(|var| {
+            var.name == "HIVEPLANE_FAIL_MODE" && var.value.as_deref() == Some("open")
+        })
+    );
+}
+
+#[test]
+fn build_deployment_injects_ctrl_shared_token_into_proxy_when_configured() {
+    let agent = make_agent("ctrl-token-agent");
+
+    let dep = build_deployment(
+        &agent,
+        "default",
+        1,
+        "http://hiveplane-ctrl:8080",
+        Some("shared-token"),
+    )
+    .expect("deployment should build");
+    let proxy = &pod_spec(&dep).containers[1];
+    let env = proxy.env.as_ref().expect("proxy env must be present");
+
+    let token_env = env
+        .iter()
+        .find(|var| var.name == "HIVEPLANE_CTRL_SHARED_TOKEN")
+        .expect("proxy env should include ctrl token");
+    let secret_ref = token_env
+        .value_from
+        .as_ref()
+        .and_then(|source| source.secret_key_ref.as_ref())
+        .expect("ctrl token should come from Secret");
+    assert_eq!(secret_ref.name, "hiveplane-ctrl-shared-token");
+    assert_eq!(secret_ref.key, "shared-token");
+    assert!(token_env.value.is_none());
+}
+
+#[test]
+fn build_deployment_mounts_model_secret_into_proxy() {
+    let mut agent = make_agent("agent-a");
+    agent.spec.template.model = Some(ModelConfig {
+        profile_ref: None,
+        provider: Provider::Anthropic,
+        name: "claude".to_string(),
+        secret_ref: Some("provider-secret".to_string()),
+    });
+
+    let dep = build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect("deployment should build");
+    let pod_spec = pod_spec(&dep);
+    let proxy = &pod_spec.containers[1];
+
+    let secret_vol = pod_spec
+        .volumes
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|v| v.name == "llm-api-keys")
+        .expect("llm-api-keys volume must be present");
+    assert_eq!(
+        secret_vol.secret.as_ref().unwrap().secret_name.as_deref(),
+        Some("provider-secret")
+    );
+
+    let secret_mount = proxy
+        .volume_mounts
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|m| m.mount_path == "/etc/hiveplane/secrets")
+        .expect("proxy must have /etc/hiveplane/secrets mount");
+    assert_eq!(secret_mount.name, "llm-api-keys");
+}
+
+#[test]
+fn build_deployment_mounts_projected_workload_identity_token_into_proxy() {
+    let agent = make_agent("workload-identity-agent");
+
+    let dep = build_deployment(&agent, "default", 1, "http://hiveplane-ctrl:8080", None)
+        .expect("deployment should build");
+    let pod_spec = pod_spec(&dep);
+
+    let workload_identity_volume = pod_spec
+        .volumes
+        .as_ref()
+        .expect("pod volumes must be present")
+        .iter()
+        .find(|volume| volume.name == "workload-identity")
+        .expect("workload identity volume must be present");
+    let token_projection = workload_identity_volume
+        .projected
+        .as_ref()
+        .and_then(|projected| projected.sources.as_ref())
+        .and_then(|sources| sources.first())
+        .and_then(|source| source.service_account_token.as_ref())
+        .expect("workload identity volume must project a service account token");
+    assert_eq!(token_projection.audience.as_deref(), Some("hiveplane-ctrl"));
+    assert_eq!(token_projection.expiration_seconds, Some(3600));
+    assert_eq!(token_projection.path, "token");
+
+    let proxy_mount = pod_spec.containers[1]
+        .volume_mounts
+        .as_ref()
+        .expect("proxy volume mounts must be present")
+        .iter()
+        .find(|mount| mount.name == "workload-identity")
+        .expect("proxy must mount workload identity volume");
+    assert_eq!(
+        proxy_mount.mount_path,
+        "/var/run/secrets/hiveplane/workload-identity"
+    );
+    assert_eq!(proxy_mount.read_only, Some(true));
+
+    let agent_mounts = pod_spec.containers[0]
+        .volume_mounts
+        .as_ref()
+        .expect("agent volume mounts must be present");
+    assert!(
+        agent_mounts
+            .iter()
+            .all(|mount| mount.name != "workload-identity"),
+        "agent container must not mount workload identity volume"
+    );
+}
+
+#[test]
+fn build_deployment_applies_strict_security_context_defaults() {
+    let agent = make_agent("secure-agent");
+    let dep = build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect("deployment should build");
+    let pod_spec = pod_spec(&dep);
+
+    // Pod-level: non-root, RuntimeDefault seccomp, scoped per-agent SA token.
+    let pod_sec = pod_spec
+        .security_context
+        .as_ref()
+        .expect("pod security context must be set");
+    assert_eq!(pod_sec.run_as_non_root, Some(true));
+    let seccomp = pod_sec
+        .seccomp_profile
+        .as_ref()
+        .expect("seccomp must be set");
+    assert_eq!(seccomp.type_, "RuntimeDefault");
+    assert_eq!(pod_spec.automount_service_account_token, Some(true));
+
+    // Container-level: readOnlyRootFilesystem, no privilege escalation, drop ALL caps
+    for container in &pod_spec.containers {
+        let sec = container
+            .security_context
+            .as_ref()
+            .unwrap_or_else(|| panic!("container {} must have securityContext", container.name));
+        assert_eq!(
+            sec.read_only_root_filesystem,
+            Some(true),
+            "container {}",
+            container.name
+        );
+        assert_eq!(
+            sec.allow_privilege_escalation,
+            Some(false),
+            "container {}",
+            container.name
+        );
+        assert_eq!(
+            sec.run_as_non_root,
+            Some(true),
+            "container {}",
+            container.name
+        );
+        let caps = sec.capabilities.as_ref().expect("capabilities must be set");
+        assert_eq!(caps.drop, Some(vec!["ALL".to_string()]));
+    }
+
+    // Scratch volumes present
+    let volumes = pod_spec.volumes.as_ref().expect("volumes must be present");
+    assert!(volumes.iter().any(|v| v.name == "scratch-tmp"));
+    assert!(volumes.iter().any(|v| v.name == "scratch-var-cache"));
+
+    // Both containers have scratch volume mounts
+    for container in &pod_spec.containers {
+        let mounts = container
+            .volume_mounts
+            .as_ref()
+            .unwrap_or_else(|| panic!("container {} must have volume mounts", container.name));
+        assert!(
+            mounts.iter().any(|m| m.mount_path == "/tmp"),
+            "container {} must mount /tmp",
+            container.name
+        );
+        assert!(
+            mounts.iter().any(|m| m.mount_path == "/var/cache"),
+            "container {} must mount /var/cache",
+            container.name
+        );
+    }
+}
+
+#[test]
+fn apply_budget_action_pauses_only_when_exceeded() {
+    let mut agent = make_agent("agent-a");
+    agent.spec.budget = Some(BudgetConfig {
+        max_tokens_per_hour: Some(100),
+        max_cost_per_day: None,
+        action: Some(BudgetAction::Pause),
+        allowed_models: None,
+    });
+    agent.status = Some(AgentStatus {
+        budget_status: Some(BudgetStatusValue::Exceeded),
+        ..Default::default()
+    });
+
+    assert_eq!(apply_budget_action(&agent, 3), 0);
+
+    agent.status = Some(AgentStatus {
+        budget_status: Some(BudgetStatusValue::Ok),
+        ..Default::default()
+    });
+    assert_eq!(apply_budget_action(&agent, 3), 3);
+}
+
+#[test]
+fn queue_depth_target_or_warn_defaults_to_one_on_invalid_value() {
+    let scaling = ScalingConfig {
+        min_replicas: 1,
+        max_replicas: 5,
+        metrics: vec![ScalingMetric {
+            type_: ScalingMetricType::QueueDepth,
+            target: "nope".to_string(),
+        }],
+    };
+
+    assert_eq!(queue_depth_target_or_warn("agent-a", Some(&scaling)), 1);
+}
+
+#[test]
+fn build_deployment_rejects_resume_without_history_backend_and_root() {
+    let mut agent = make_agent("agent-a");
+    agent.spec.history_config = Some(HistoryConfig {
+        ttl: "7d".to_string(),
+        backend: None,
+        root: None,
+        credentials_secret: None,
+        recovery_mode: Some(RecoveryMode::Resume),
+    });
+
+    let error = build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect_err("invalid resume config");
+
+    assert!(matches!(error, Error::Validation(_)));
+}
+
+#[test]
+fn build_agent_status_patch_projects_ctrl_usage_fields() {
+    let mut agent = make_agent("agent-a");
+    agent.spec.budget = Some(BudgetConfig {
+        max_tokens_per_hour: Some(100),
+        max_cost_per_day: Some(0.5),
+        action: None,
+        allowed_models: None,
+    });
+    let usage = crate::ctrl_client::AgentUsage {
+        tokens_this_hour: 100,
+        cost_microdollars_today: 400_000,
+    };
+    let patch = build_agent_status_patch(
+        AgentPhase::Running,
+        "ok".to_string(),
+        3,
+        2,
+        Some(7),
+        project_agent_usage(&agent, usage),
+    );
+
+    assert_eq!(patch["status"]["phase"], serde_json::json!("Running"));
+    assert_eq!(patch["status"]["desiredReplicas"], serde_json::json!(3));
+    assert_eq!(patch["status"]["readyReplicas"], serde_json::json!(2));
+    assert_eq!(patch["status"]["observedGeneration"], serde_json::json!(7));
+    assert_eq!(
+        patch["status"]["tokenUsage"],
+        serde_json::json!({
+            "totalTokens": 100,
+            "totalCostMicrodollars": 400_000,
+        })
+    );
+    assert_eq!(
+        patch["status"]["budgetStatus"],
+        serde_json::json!("exceeded")
+    );
+}
+
+#[test]
+fn build_agent_status_patch_omits_usage_fields_when_ctrl_usage_is_unavailable() {
+    let patch =
+        build_agent_status_patch(AgentPhase::Running, "ok".to_string(), 3, 2, Some(7), None);
+
+    assert!(patch["status"].get("tokenUsage").is_none());
+    assert!(patch["status"].get("budgetStatus").is_none());
+}
+
+fn agent_with_allowed_models(models: Vec<String>) -> Agent {
+    let mut agent = make_agent("agent-allowed");
+    agent.spec.template.model = Some(ModelConfig {
+        profile_ref: None,
+        provider: Provider::OpenAI,
+        name: "gpt-4o".to_string(),
+        secret_ref: None,
+    });
+    agent.spec.budget = Some(BudgetConfig {
+        max_tokens_per_hour: None,
+        max_cost_per_day: None,
+        action: None,
+        allowed_models: Some(models),
+    });
+    agent
+}
+
+#[test]
+fn allowed_models_typo_rejected_against_known_provider_catalog() {
+    let agent = agent_with_allowed_models(vec!["gpt-4o".into(), "gpt-4-typo".into()]);
+    let err = build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect_err("should reject typo");
+    let msg = format!("{err}");
+    assert!(msg.contains("gpt-4-typo"), "error must name typo: {msg}");
+    assert!(msg.contains("not known"), "error must explain why: {msg}");
+}
+
+#[test]
+fn allowed_models_empty_entry_rejected() {
+    let agent = agent_with_allowed_models(vec!["gpt-4o".into(), "".into()]);
+    let err = build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect_err("empty entry should fail");
+    assert!(format!("{err}").contains("empty"));
+}
+
+#[test]
+fn allowed_models_whitespace_entry_rejected() {
+    let agent = agent_with_allowed_models(vec!["gpt-4o ".into()]);
+    let err = build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect_err("trailing space should fail");
+    assert!(format!("{err}").contains("whitespace"));
+}
+
+#[test]
+fn allowed_models_known_entries_pass() {
+    let agent = agent_with_allowed_models(vec!["gpt-4o".into(), "gpt-4o-mini".into()]);
+    build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect("known models should validate");
+}
+
+#[test]
+fn allowed_models_custom_provider_skips_catalog_check() {
+    let mut agent = agent_with_allowed_models(vec!["any-bespoke-model".into()]);
+    agent.spec.template.model = Some(ModelConfig {
+        profile_ref: None,
+        provider: Provider::Custom("bespoke".into()),
+        name: "any-bespoke-model".into(),
+        secret_ref: None,
+    });
+    build_deployment(&agent, "default", 1, "http://hiveplane-operator:9091", None)
+        .expect("custom provider should skip strict known-name check");
+}
+
+#[test]
+fn ctrl_payload_no_budget_yields_none_fields() {
+    let agent = make_agent("p");
+    let payload = build_ctrl_payload(&agent);
+    assert!(payload.budget.is_none());
+    assert!(payload.allowed_models.is_none());
+    assert!(payload.safety_mode.is_none());
+    assert_eq!(payload.fail_mode.as_deref(), Some("open"));
+}
+
+#[test]
+fn ctrl_payload_maps_budget_spec() {
+    let mut agent = make_agent("p");
+    agent.spec.budget = Some(BudgetConfig {
+        max_tokens_per_hour: Some(5_000),
+        max_cost_per_day: Some(10.0),
+        action: Some(BudgetAction::Alert),
+        allowed_models: Some(vec!["gpt-4o".into()]),
+    });
+    let payload = build_ctrl_payload(&agent);
+    let budget = payload.budget.expect("budget should be present");
+    assert_eq!(budget.max_tokens_per_hour, Some(5_000));
+    assert_eq!(budget.max_cost_per_day, Some(10.0));
+    assert_eq!(
+        payload.allowed_models.as_deref(),
+        Some(["gpt-4o".to_string()].as_slice())
+    );
+    assert_eq!(payload.fail_mode.as_deref(), Some("open"));
+}

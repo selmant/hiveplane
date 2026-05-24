@@ -1,0 +1,37 @@
+---
+# Minimal RBAC for the echo-agent example; it grants the pod and ConfigMap access the sample uses.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hiveplane-agent
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hiveplane-agent
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
+  - apiGroups: ["hiveplane.dev"]
+    resources: ["agents/status"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hiveplane-agent
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: hiveplane-agent
+subjects:
+  - kind: ServiceAccount
+    name: hiveplane-agent
+    namespace: default

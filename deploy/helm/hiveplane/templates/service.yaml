@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hiveplane-operator
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hiveplane-operator
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  selector:
+    app.kubernetes.io/name: hiveplane-operator
+  ports:
+    - name: webhook
+      port: 443
+      targetPort: 8443
+      protocol: TCP

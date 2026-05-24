@@ -1,0 +1,39 @@
+[package]
+name = "hiveplane-ctrl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "hiveplane_ctrl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hiveplane-ctrl"
+path = "src/main.rs"
+
+[dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+tonic = { workspace = true }
+prost = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+hiveplane-grpc = { path = "../hiveplane-grpc" }
+futures = { workspace = true }
+kube = { workspace = true }
+k8s-openapi = { workspace = true }
+async-trait = "0.1"
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http = "1"
+reqwest = { workspace = true }
+
+[lints]
+workspace = true

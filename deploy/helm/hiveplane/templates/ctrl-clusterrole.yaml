@@ -1,0 +1,12 @@
+{{- if .Values.ctrl.workloadIdentity.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: hiveplane-ctrl-tokenreview
+  labels:
+    app.kubernetes.io/name: hiveplane-ctrl
+rules:
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+{{- end }}

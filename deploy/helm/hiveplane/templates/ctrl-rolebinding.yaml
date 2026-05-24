@@ -1,0 +1,18 @@
+{{- if .Values.ctrl.checkpoint.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hiveplane-ctrl-checkpoint
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: hiveplane-ctrl
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: hiveplane-ctrl-checkpoint
+subjects:
+  - kind: ServiceAccount
+    name: hiveplane-ctrl
+    namespace: {{ .Release.Namespace }}
+{{- end }}

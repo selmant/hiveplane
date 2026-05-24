@@ -1,0 +1,151 @@
+.approval-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.approval-hero {
+  min-height: auto;
+}
+
+.approval-summary-grid {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.approval-list {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.approval-card {
+  min-height: auto;
+  gap: 0.9rem;
+}
+
+.approval-meta {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.approval-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0;
+  color: var(--fg-tertiary);
+}
+
+.approval-timestamp time {
+  color: var(--fg-secondary);
+  font-weight: 600;
+}
+
+.approval-agent-link,
+.approval-inline-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.approval-agent-link {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-agent-link:hover,
+.approval-inline-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.approval-agent-link:focus-visible,
+.approval-inline-link:focus-visible,
+.approval-prompt-toggle:focus-visible {
+  outline: 2px solid var(--accent-glow);
+  outline-offset: 3px;
+}
+
+.approval-inline-link {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Prompt preview panel — uses design tokens so it adapts to light/dark */
+.approval-prompt-panel {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-2);
+}
+
+.approval-prompt-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Decision separator — visual break between context and action areas */
+.approval-decision-separator {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 0;
+}
+
+.approval-actions {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.approval-button-row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Reject button danger tone on hover */
+.approval-reject-btn:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.approval-prompt {
+  margin: 0;
+  max-height: 5.8rem;
+  overflow: hidden;
+  padding: 0.85rem 0.9rem;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.approval-prompt-expanded {
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.approval-feedback {
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .approval-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .approval-button-row {
+    flex-direction: column;
+  }
+}
